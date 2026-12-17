@@ -1,8 +1,8 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "services": {
-    "backend": {
-      "root": ".",
+    "backend/": {
+      "root": "assistgo_api:app",
       "framework": "fastapi"
     },
     "backend": {
