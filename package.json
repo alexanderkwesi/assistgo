@@ -1,0 +1,32 @@
+{
+  "name": "assistgo",
+  "version": "1.0.0",
+  "description": "A virtual assistant workspace: calls, calendar, tasks, notes, documents, browser, recorder, meet chat and AI, with Demo, Free, Business and Full Access plans.",
+  "private": true,
+  "license": "UNLICENSED",
+  "keywords": [
+    "virtual-assistant",
+    "dashboard",
+    "calendar",
+    "tasks",
+    "notes",
+    "fastapi",
+    "flutterwave"
+  ],
+  "scripts": {
+    "start": "npm run dev:frontend",
+    "dev:frontend": "node scripts/py.js -m http.server 5500 --directory frontend",
+    "dev:backend": "node scripts/py.js -m uvicorn assistgo_api:app --app-dir backend --port 8900 --reload",
+    "setup:backend": "node scripts/py.js --system -m venv backend/.venv && node scripts/py.js -m pip install -r backend/requirements.txt && node scripts/init-env.js",
+    "open:single": "node scripts/py.js -m http.server 5501",
+    "deploy:frontend": "npx vercel frontend --prod",
+    "dev": "concurrently -k -n api,web -c blue,green \"npm:dev:backend\" \"npm:dev:frontend\"",
+    "db:init": "node scripts/py.js backend/db_schema.py backend/assistgo.db"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0"
+  }
+}

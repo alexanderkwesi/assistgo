@@ -1,0 +1,3 @@
+/* Set API to your backend URL, for example https://api.example.com
+   Leave it empty to run in browser-only demo mode. */
+const API='';/* set to your FastAPI URL, for example https://api.example.com. Empty = demo mode in this browser */
