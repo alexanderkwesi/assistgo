@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "services": {
     "app": {
-      "root": ".",
+      "root": "backend/assistgo_api.py",
       "framework": "fastapi"
     },
     "backend": {
