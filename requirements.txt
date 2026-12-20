@@ -1,6 +1,0 @@
-fastapi
-uvicorn[standard]>=0.29
-psycopg[binary,pool]>=2.9.13
-bcrypt
-pyjwt
-pydantic[email]
