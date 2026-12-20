@@ -18,10 +18,6 @@
     "backend": {
       "root": "backend/",
       "entrypoint": "https://assistgo.onrender.com"
-    },
-    "frontend": {
-      "root": "frontend/",
-      "entrypoint" : "https://assistgo.vercel.app"
     }
   },
   "rewrites": [
