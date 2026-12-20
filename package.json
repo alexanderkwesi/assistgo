@@ -9,6 +9,7 @@
   },
   "scripts": {
     "install:api": "python -m pip install -r backend/requirements.txt",
+    "install:frontend": "npm install",
     "web": "python -m http.server 3500 --directory frontend",
     "api": "cd backend && python -m uvicorn assistgo_api:app --port 8900",
     "api:dev": "cd backend && python.exe -m uvicorn assistgo_api:app --port 8900 --reload",
