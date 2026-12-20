@@ -15,12 +15,5 @@
     "frontend": {
       "root": "frontend/"
     },
-    "backend": {
-      "root": "backend/",
-      "entrypoint": "assistgo_api:app"
-    }
-  },
-  "rewrites": [
-    { "source": "/(.*)", "destination": { "service": "frontend" } }
-  ]
+  }
 }
