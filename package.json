@@ -10,9 +10,9 @@
   "scripts": {
     "install:api": "python -m pip install -r backend/requirements.txt",
     "install:frontend": "npm install",
-    "web": "python -m http.server --host https://assistgo.vercel.app --directory frontend",
-    "api": "cd backend && python -m uvicorn assistgo_api:app --host https://assistgo.onrender.com",
-    "api:dev": "cd backend && python -m uvicorn assistgo_api:app --host https://assistgo.onrender.com --reload",
+    "web": "python -m http.server 3500 --directory frontend",
+    "api": "cd backend && python -m uvicorn assistgo_api:app --host 0.0.0.0 --port 8900",
+    "api:dev": "cd backend && python -m uvicorn assistgo_api:app --host 0.0.0.0 --port 8900 --reload",
     "check": "node scripts/check.js && python -m py_compile backend/assistgo_api.py",
     "build:single": "python scripts/build-single.py",
     "build": "npm run check && npm run build:single",
