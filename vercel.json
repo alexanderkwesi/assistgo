@@ -20,7 +20,7 @@
     {
       "source": "/(.*)",
       "destination": {
-        "service": "frontend"
+        "service": "frontend/index.html"
       }
     }
   ]
