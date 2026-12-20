@@ -4,8 +4,11 @@ version = "1.0.0"
 description = "AssistGo: virtual assistant workspace with a boss and assistant Team area."
 requires-python = ">=3.10"
 dependencies = [
-    "fastapi",
-    "uvicorn",
+"fastapi",
+"uvicorn[standard]",
+"bcrypt",
+"pyjwt",
+"pydantic[email]",
 ]
 
 [tool.vercel]
