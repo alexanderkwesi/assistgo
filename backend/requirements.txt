@@ -3,3 +3,4 @@ uvicorn[standard]
 bcrypt
 pyjwt
 pydantic[email]
+psycopg[binary]>=3.1
