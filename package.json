@@ -16,6 +16,7 @@
     "check": "node scripts/check.js && python -m py_compile backend/assistgo_api.py",
     "build:single": "python scripts/build-single.py",
     "build": "npm run check && npm run build:single",
+    "build:dev":"\"npm run install:api\" \"npm run install:frontend\"",
     "dev:front": "npm run web",
     "dev": "concurrently \"npm run api:dev\" \"npm run dev:front\""
   },
