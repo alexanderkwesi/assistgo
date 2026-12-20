@@ -17,7 +17,7 @@ from pydantic import BaseModel, EmailStr
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3500", "https://assistgo.vercel.app", "*"],
+    allow_origins=["http://localhost:3500", "https://assistgo.vercel.app"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
