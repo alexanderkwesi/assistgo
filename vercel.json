@@ -3,11 +3,11 @@
   "services": {
     "backend": {
       "root": "./",
-      "framework": "fastapi"
+     
     },
     "backend": {
       "root": "./",
-      "framework": "fastapi"
+      
     }
   },
   "rewrites": [
