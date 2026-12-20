@@ -12,6 +12,6 @@ dependencies = [
 ]
 
 [tool.vercel]
-entrypoint = "assistgo_api:app"
+entrypoint = "backend.assistgo_api:app"
 Learn More: https://vercel.com/docs/frameworks/backend/fastapi#exporting-the-fastapi-application
 
