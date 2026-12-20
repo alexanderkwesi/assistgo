@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "framework": null,
+  "framework": "fastapi",
   "outputDirectory": ".",
   "cleanUrls": true,
   "headers": [
@@ -15,6 +15,6 @@
   ],
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api" },
-    { "source": "/(.*)", "destination": "/assistgo-single-file.html" }
+    { "source": "/(.*)", "destination": "frontend/assistgo-single-file.html" }
   ]
 }
