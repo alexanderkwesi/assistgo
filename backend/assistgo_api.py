@@ -1,10 +1,12 @@
 """AssistGo API: bcrypt passwords, JWT on every data endpoint, 5-try login lock.
-Setup:  pip install fastapi uvicorn bcrypt pyjwt "pydantic[email]"
-        env: AG_SECRET, AG_ORIGINS, AG_ADMIN_CODE, FLW_SECRET_KEY, FLW_SECRET_HASH, AG_API_URL, AG_FRONTEND, AG_GBP_NGN
+Setup:  pip install fastapi uvicorn bcrypt pyjwt "pydantic[email]" "psycopg[binary,pool]"
+        env: DATABASE_URL (Supabase connection string), AG_SECRET, AG_ORIGINS, AG_ADMIN_CODE, FLW_SECRET_KEY, FLW_SECRET_HASH, AG_API_URL, AG_FRONTEND, AG_GBP_NGN
         export AG_SECRET=$(python -c "import secrets;print(secrets.token_urlsafe(48))")
         export AG_ORIGINS=https://your-frontend.example
         uvicorn assistgo_api:app --port 8000   (serve behind HTTPS)"""
-import os, re, time, json, secrets, sqlite3, hashlib
+import os, re, time, json, secrets, hashlib
+import psycopg
+from psycopg_pool import ConnectionPool
 import bcrypt, jwt
 from fastapi import FastAPI, Depends, HTTPException
 from fastapi.responses import JSONResponse
@@ -37,16 +39,57 @@ KINDS = {"events", "tasks", "notes", "calls"}
 PW = re.compile(r"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{10,128}$")
 DUMMY = bcrypt.hashpw(b"x", bcrypt.gensalt())
 
-db = sqlite3.connect(os.getenv("AG_DB", "assistgo.db"), check_same_thread=False)
-for col in ("role text default 'member'", "tier text default 'free'", "tier_exp real default 0", "suspended int default 0", "acct text default 'solo'"):
-    try: db.execute("alter table users add column " + col)   # migrate older databases
-    except sqlite3.OperationalError: pass
+# ---------------- Supabase (Postgres) connection ----------------
+# A thin wrapper that keeps the sqlite-style calls used below (db.execute(sql, params), ?-placeholders,
+# .fetchone/.fetchall, .lastrowid, .rowcount, db.commit) working on a pooled Postgres connection.
+DATABASE_URL = os.environ.get("DATABASE_URL", "")
+if not DATABASE_URL:
+    raise SystemExit("DATABASE_URL is missing. Set it in backend/.env to your Supabase connection string.")
+DATABASE_URL = re.sub(r"^(postgres(?:ql)?)\+\w+://", r"\1://", DATABASE_URL)       # tolerate postgresql+psycopg2://
+if "sslmode=" not in DATABASE_URL:
+    DATABASE_URL += ("&" if "?" in DATABASE_URL else "?") + "sslmode=require"        # Supabase requires TLS
+ID_TABLES = {"users", "items", "msgs", "instr", "outbox", "activity", "meetings", "mmsgs", "notify"}   # tables with an id column
+
+class _Res:
+    def __init__(self, rows, rowcount, lastrowid): self.rows, self.rowcount, self.lastrowid = rows, rowcount, lastrowid
+    def fetchone(self): return self.rows[0] if self.rows else None
+    def fetchall(self): return self.rows
+    def __iter__(self): return iter(self.rows)
+
+class _DB:
+    def __init__(self, url):
+        # autocommit: every statement commits at once, like the old shared sqlite connection; prepare_threshold=None keeps
+        # it compatible with Supabase's pooler (Supavisor transaction mode, port 6543)
+        self.pool = ConnectionPool(url, min_size=1, max_size=int(os.getenv("AG_DB_POOL", "10")), open=True,
+                                   kwargs={"autocommit": True, "prepare_threshold": None})
+        self.pool.wait(timeout=30)
+    def execute(self, sql, params=()):
+        sql = sql.replace("?", "%s")
+        m = re.match(r"\s*insert\s+(or\s+ignore\s+)?into\s+(\w+)", sql, re.I)
+        ret = bool(m and m.group(2).lower() in ID_TABLES)
+        if m and m.group(1): sql = re.sub(r"insert\s+or\s+ignore", "insert", sql, count=1, flags=re.I) + " on conflict do nothing"
+        if ret: sql += " returning id"
+        with self.pool.connection() as c:
+            cur = c.execute(sql, tuple(params))
+            rows = cur.fetchall() if cur.description else []
+            return _Res(rows if not ret else [], cur.rowcount, rows[0][0] if ret and rows else None)
+    def executescript(self, script):
+        with self.pool.connection() as c:
+            for st in script.split(";"):
+                if st.strip(): c.execute(st)
+    def commit(self): pass          # autocommit
+    def rollback(self): pass
+
+db = _DB(DATABASE_URL)
 db.executescript("""
-create table if not exists users(id integer primary key, email text unique, name text, pw blob,
-  fails int default 0, locked_until real default 0, reset_hash text, reset_exp real default 0,
-  role text default 'member', tier text default 'free', tier_exp real default 0, suspended int default 0, acct text default 'solo');
-create table if not exists tx(ref text primary key, uid int, tier text, amount real, currency text, status text, flw_id text);
-create table if not exists items(id integer primary key, uid int, kind text, body text, ts real);""")
+create table if not exists users(id bigserial primary key, email text unique, name text, pw bytea,
+  fails int default 0, locked_until double precision default 0, reset_hash text, reset_exp double precision default 0,
+  role text default 'member', tier text default 'free', tier_exp double precision default 0, suspended int default 0, acct text default 'solo');
+create table if not exists tx(ref text primary key, uid bigint, tier text, amount double precision, currency text, status text, flw_id text);
+create table if not exists items(id bigserial primary key, uid bigint, kind text, body text, ts double precision);""")
+for col in ("role text default 'member'", "tier text default 'free'", "tier_exp double precision default 0", "suspended int default 0", "acct text default 'solo'"):
+    try: db.execute("alter table users add column if not exists " + col)   # migrate older databases
+    except psycopg.Error: pass
 
 app = FastAPI(docs_url=None, redoc_url=None)
 app.add_middleware(CORSMiddleware, allow_origins=ORIGINS, allow_methods=["GET", "POST", "PATCH", "DELETE"],
@@ -95,7 +138,7 @@ def register(b: Reg):
                    (b.email.lower(), b.name.strip()[:80], bcrypt.hashpw(b.password.encode(), bcrypt.gensalt(12)),
                     b.acct if b.acct in ("solo", "boss", "assistant") else "solo"))
         db.commit()
-    except sqlite3.IntegrityError:
+    except psycopg.errors.UniqueViolation:
         raise HTTPException(409, "An account with this email already exists")
     return {"ok": True}
 
@@ -105,7 +148,7 @@ def login(b: Login):
     now = time.time()
     if u and u[4] > now:
         raise HTTPException(429, f"Locked. Try again in {int((u[4] - now) / 60) + 1} min")
-    ok = bcrypt.checkpw(b.password.encode(), u[2] if u else DUMMY)   # constant-ish time for unknown emails
+    ok = bcrypt.checkpw(b.password.encode(), bytes(u[2]) if u else DUMMY)   # constant-ish time for unknown emails
     if not (u and ok):
         if u:
             f = u[3] + 1
@@ -322,20 +365,35 @@ import asyncio
 from fastapi import WebSocket, WebSocketDisconnect
 
 db.executescript("""
-create table if not exists links(boss int, va int, approval int default 0, ts real, primary key(boss,va));
-create table if not exists invites(code text primary key, boss int, exp real);
-create table if not exists msgs(id integer primary key, frm int, to_ int, kind text, body text, ts real);
-create table if not exists instr(id integer primary key, boss int, va int, title text, details text, due real, prio text,
-  status text, note text, ts real, upd real);
-create table if not exists outbox(id integer primary key, va int, boss int, channel text, to_ text, subject text, body text,
-  status text, comment text, ts real, upd real);
-create table if not exists activity(id integer primary key, uid int, kind text, summary text, meta text, ts real);
-create table if not exists meetings(id integer primary key, host int, title text, start real, agenda text, room text unique, ts real);
-create table if not exists meet_att(mid int, uid int, primary key(mid,uid));
-create table if not exists mmsgs(id integer primary key, room text, uid int, body text, ts real);
-create table if not exists notify(id integer primary key, uid int, k text, text text, ts real, seen int default 0);
+create table if not exists links(boss bigint, va bigint, approval int default 0, ts double precision, primary key(boss,va));
+create table if not exists invites(code text primary key, boss bigint, exp double precision);
+create table if not exists msgs(id bigserial primary key, frm bigint, to_ bigint, kind text, body text, ts double precision);
+create table if not exists instr(id bigserial primary key, boss bigint, va bigint, title text, details text, due double precision, prio text,
+  status text, note text, ts double precision, upd double precision);
+create table if not exists outbox(id bigserial primary key, va bigint, boss bigint, channel text, to_ text, subject text, body text,
+  status text, comment text, ts double precision, upd double precision);
+create table if not exists activity(id bigserial primary key, uid bigint, kind text, summary text, meta text, ts double precision);
+create table if not exists meetings(id bigserial primary key, host bigint, title text, start double precision, agenda text, room text unique, ts double precision);
+create table if not exists meet_att(mid bigint, uid bigint, primary key(mid,uid));
+create table if not exists mmsgs(id bigserial primary key, room text, uid bigint, body text, ts double precision);
+create table if not exists notify(id bigserial primary key, uid bigint, k text, text text, ts double precision, seen int default 0);
 create index if not exists ix_act on activity(uid,id);
-create index if not exists ix_msgs on msgs(frm,to_,id);""")
+create index if not exists ix_msgs on msgs(frm,to_,id);
+-- Supabase exposes the public schema through its REST API: lock these tables down. This server connects as the
+-- database owner, which bypasses row level security, so the app itself is unaffected.
+alter table users enable row level security;
+alter table tx enable row level security;
+alter table items enable row level security;
+alter table links enable row level security;
+alter table invites enable row level security;
+alter table msgs enable row level security;
+alter table instr enable row level security;
+alter table outbox enable row level security;
+alter table activity enable row level security;
+alter table meetings enable row level security;
+alter table meet_att enable row level security;
+alter table mmsgs enable row level security;
+alter table notify enable row level security;""")
 
 ms = lambda: time.time() * 1000
 ACCTS = ("solo", "boss", "assistant")
