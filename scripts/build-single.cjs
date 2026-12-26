@@ -25,12 +25,36 @@ let n = 0;
 js = js.replace(/^const IMG_F=.*$/gm, () => { n++; return line; });
 if (n !== 1) throw new Error('could not find the IMG_F line in js/auth.js');
 
-const c0 = page.indexOf('<style>\n') + 8;
-const c1 = page.indexOf('</style>');
-const j0 = page.lastIndexOf('<script>\n') + 9;
-const j1 = page.indexOf('</script></body>');
-if (c0 < 8 || c1 < 0 || j0 < 9 || j1 < 0) throw new Error('could not locate <style>/<script> markers in assistgo-single-file.html');
+// Locate the <style>...</style> block (first occurrence) and the last <script>...</script>
+// block before </body>, tolerating attributes and any whitespace/newlines.
+const styleOpen = /<style\b[^>]*>\r?\n?/i.exec(page);
+const styleClose = page.indexOf('</style>', styleOpen ? styleOpen.index : 0);
+const bodyClose = page.lastIndexOf('</body>');
+const scriptOpen = bodyClose >= 0
+  ? page.slice(0, bodyClose).lastIndexOf('<script')
+  : page.lastIndexOf('<script');
+const scriptTagEnd = scriptOpen >= 0 ? page.indexOf('>', scriptOpen) + 1 : -1;
+const scriptClose = page.indexOf('</script>', scriptTagEnd);
 
+const missing = [];
+if (!styleOpen) missing.push('<style>');
+if (styleClose < 0) missing.push('</style>');
+if (scriptOpen < 0) missing.push('<script>');
+if (scriptClose < 0) missing.push('</script>');
+if (missing.length) {
+  throw new Error(
+    `could not locate markers in assistgo-single-file.html: ${missing.join(', ')} ` +
+    `(found <style>=${!!styleOpen}, </style>=${styleClose >= 0}, <script>=${scriptOpen >= 0}, </script>=${scriptClose >= 0})`
+  );
+}
+
+// Replace style content and script content in place, matching the Python slicing:
+//   page[:c0] + css + "\n" + page[c1:j0] + js + page[j1:]
+const c0 = styleOpen.index + styleOpen[0].length; // just after "<style ...>\n"
+const c1 = styleClose;                            // at "</style>"
+const j0 = scriptTagEnd;                          // just after "<script ...>"
+const j1 = scriptClose;                           // at "</script>"
 const result = page.slice(0, c0) + css + '\n' + page.slice(c1, j0) + js + page.slice(j1);
+
 fs.writeFileSync(out, result, 'utf8');
 console.log(`wrote ${path.basename(out)} (${Math.floor(Buffer.byteLength(result, 'utf8') / 1024)} KB)`);
