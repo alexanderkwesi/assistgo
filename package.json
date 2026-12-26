@@ -15,7 +15,7 @@
     "api": "cd backend && python3 -m uvicorn assistgo_api:app --host 0.0.0.0 --port 8900",
     "api:dev": "cd backend && python3 -m uvicorn assistgo_api:app --host 0.0.0.0 --port 8900 --reload",
     "check": "node scripts/check.cjs && node scripts/pycompile.cjs",
-    "build:single": "python3 scripts/build-single.py",
+    "build:single": "node scripts/build-single.cjs",
     "build": "npm run check && npm run build:single",
     "build:dev": "npm run install:api && npm run install:frontend",
     "dev:front": "npm run web",
