@@ -66,7 +66,8 @@ fs.rmSync(dist, { recursive: true, force: true });
 fs.mkdirSync(dist, { recursive: true });
 fs.writeFileSync(path.join(dist, 'index.html'), result, 'utf8');
 for (const f of fs.readdirSync(fe)) {
-  if (f === 'index.html') continue;   // do not overwrite the single-file bundle
+  if (f === 'index.html') continue;   // never overwrite the single-file bundle
   const src = path.join(fe, f);
   if (fs.statSync(src).isFile()) fs.copyFileSync(src, path.join(dist, f));
 }
+console.log('wrote dist/index.html');
