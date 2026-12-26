@@ -2,6 +2,7 @@
   "name": "assistgo",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
   "description": "AssistGo: virtual assistant workspace with a boss and assistant Team area. Static frontend plus a FastAPI backend.",
   "license": "UNLICENSED",
   "engines": {
