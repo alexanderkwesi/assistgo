@@ -58,3 +58,14 @@ const result = page.slice(0, c0) + css + '\n' + page.slice(c1, j0) + js + page.s
 
 fs.writeFileSync(out, result, 'utf8');
 console.log(`wrote ${path.basename(out)} (${Math.floor(Buffer.byteLength(result, 'utf8') / 1024)} KB)`);
+
+// Angel deploys the built frontend from dist/ with index.html as the entry point.
+// Write the same single-file bundle there and copy any loose static files the site needs.
+const dist = path.join(root, 'dist');
+fs.mkdirSync(dist, { recursive: true });
+fs.writeFileSync(path.join(dist, 'index.html'), result, 'utf8');
+for (const f of fs.readdirSync(fe)) {
+  const src = path.join(fe, f);
+  if (fs.statSync(src).isFile()) fs.copyFileSync(src, path.join(dist, f));
+}
+console.log('wrote dist/index.html');
