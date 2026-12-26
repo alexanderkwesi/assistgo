@@ -4,7 +4,11 @@
 // ============================================================
 
 // API base (Render). Set to '' to force demo/offline mode.
-const API = 'https://assistgo.onrender.com';
+// ============================================================
+// AssistGo — fixed full file
+// API: https://assistgo.onrender.com
+// ============================================================
+
 const API_BASE = API.replace(/\/+$/, '');
 
 const TIERS={demo:{n:'Demo',f:['dash','cal','tk','nt','doc','docpro','calls','web','meet','rec','ai','plans']},free:{n:'Free',f:['dash','cal','tk','nt','doc','plans'],lim:{ev:5,tk:10,nt:10}},business:{n:'Business',f:['dash','cal','tk','nt','doc','docpro','calls','web','meet','plans']},full:{n:'Full Access',f:['dash','cal','tk','nt','doc','docpro','calls','web','meet','rec','ai','plans']}};
